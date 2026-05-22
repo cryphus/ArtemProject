@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: emdiag-postgres
+    environment:
+      POSTGRES_DB: emdiag
+      POSTGRES_USER: emdiag
+      POSTGRES_PASSWORD: emdiag_password
+    ports:
+      - "5544:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emdiag -d emdiag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: emdiag-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://emdiag:emdiag_password@postgres:5432/emdiag
+      CORS_ORIGINS: http://localhost:5185,http://127.0.0.1:5185
+    ports:
+      - "8025:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: emdiag-frontend
+    environment:
+      VITE_API_URL: http://localhost:8025
+    ports:
+      - "5185:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+      - ./frontend/vite.config.js:/app/vite.config.js
+
+volumes:
+  postgres_data:
